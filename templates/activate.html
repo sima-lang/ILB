@@ -7,35 +7,67 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#0a0a0f;color:#e8e8f0;min-height:100vh;display:flex;align-items:center;justify-content:center;background-image:radial-gradient(circle at 50% 0%,#1e1b4b 0%,#0a0a0f 60%)}
-.card{background:#1a1a25;border:1px solid #2a2a3a;border-radius:16px;padding:36px;width:100%;max-width:450px;margin:20px;text-align:center}
-h1{font-size:1.8em;margin-bottom:10px;background:linear-gradient(135deg,#6366f1,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-p{color:#8888a0;font-size:.9em;margin-bottom:20px}
-.machine-code{background:#0a0a0f;padding:12px;border-radius:8px;border:1px dashed #6366f1;font-family:monospace;font-size:1.1em;color:#a855f7;margin-bottom:20px;cursor:pointer;user-select:all}
+.card{background:#1a1a25;border:1px solid #2a2a3a;border-radius:16px;padding:36px;width:100%;max-width:480px;margin:20px}
+h1{font-size:1.8em;margin-bottom:10px;text-align:center;background:linear-gradient(135deg,#6366f1,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+p{color:#8888a0;font-size:.9em;margin-bottom:20px;text-align:center}
+.machine-code{background:#0a0a0f;padding:12px;border-radius:8px;border:1px dashed #6366f1;font-family:monospace;font-size:1.1em;color:#a855f7;margin-bottom:20px;cursor:pointer;user-select:all;text-align:center}
 label{display:block;text-align:left;font-size:.8em;color:#8888a0;margin-bottom:6px;text-transform:uppercase}
 input{width:100%;padding:12px;background:#0a0a0f;border:1px solid #2a2a3a;border-radius:8px;color:#e8e8f0;font-size:1.1em;text-align:center;letter-spacing:2px;font-family:monospace;margin-bottom:16px}
 input:focus{outline:none;border-color:#6366f1}
-button{width:100%;padding:13px;border:none;border-radius:8px;background:#6366f1;color:#fff;font-weight:700;font-size:1em;cursor:pointer}
+button{width:100%;padding:13px;border:none;border-radius:8px;background:#6366f1;color:#fff;font-weight:700;font-size:1em;cursor:pointer;transition:0.2s}
 button:hover{background:#4f46e5}
-.err{color:#ef4444;font-size:.85em;margin-top:10px;min-height:1.2em}
+.err{color:#ef4444;font-size:.85em;margin-top:10px;min-height:1.2em;text-align:center}
+
+.tariffs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px}
+.tariff-card{background:#0a0a0f;border:1px solid #2a2a3a;border-radius:10px;padding:14px;text-align:center;cursor:pointer;transition:0.2s}
+.tariff-card:hover{border-color:#6366f1;transform:translateY(-2px)}
+.t-name{font-size:.85em;color:#8888a0;margin-bottom:6px}
+.t-price{font-size:1.3em;font-weight:700;color:#e8e8f0}
+.trial-badge{background:rgba(234,179,8,.12);color:#eab308;padding:8px;border-radius:8px;font-size:.85em;text-align:center;margin-bottom:20px;font-weight:600}
+.divider{border-top:1px solid #2a2a3a;margin:20px 0;padding-top:20px}
 </style>
 </head>
 <body>
 <div class="card">
   <h1>📒 ILB</h1>
-  <p>Для запуска программы введите лицензионный ключ.</p>
+  <p>Для запуска программы выберите тариф или введите ключ.</p>
   
-  <div style="margin-bottom:16px;text-align:left">
-    <label>Код вашего компьютера:</label>
+  {% if trial_active %}
+  <div class="trial-badge">✨ У вас активен 3-дневный пробный период</div>
+  {% endif %}
+
+  <div class="tariffs">
+    <div class="tariff-card" onclick="buyTariff('month')">
+      <div class="t-name">1 месяц</div>
+      <div class="t-price">499 ₽</div>
+    </div>
+    <div class="tariff-card" onclick="buyTariff('3month')">
+      <div class="t-name">3 месяца</div>
+      <div class="t-price">1299 ₽</div>
+    </div>
+    <div class="tariff-card" onclick="buyTariff('6month')">
+      <div class="t-name">6 месяцев</div>
+      <div class="t-price">2399 ₽</div>
+    </div>
+    <div class="tariff-card" onclick="buyTariff('year')">
+      <div class="t-name">1 год</div>
+      <div class="t-price">4499 ₽</div>
+    </div>
+  </div>
+
+  <div class="divider">
+    <label>Код вашего компьютера (для поддержки):</label>
     <div class="machine-code" id="m-code" onclick="copyCode()" title="Нажмите чтобы скопировать">Загрузка...</div>
   </div>
 
   <form onsubmit="activate(event)">
-    <label>Лицензионный ключ:</label>
+    <label>У меня уже есть лицензионный ключ:</label>
     <input type="text" id="key" placeholder="XXXX-XXXX-XXXX-XXXX" required>
-    <button>Активировать</button>
+    <button type="submit">Активировать</button>
     <div class="err" id="err"></div>
   </form>
 </div>
+
 <script>
 async function loadCode() {
     const r = await fetch('/api/get_machine_code');
@@ -46,7 +78,7 @@ async function loadCode() {
 function copyCode() {
     const code = document.getElementById('m-code').textContent;
     navigator.clipboard.writeText(code);
-    alert('Код скопирован! Отправьте его продавцу.');
+    alert('Код скопирован! Отправьте его в поддержку для покупки.');
 }
 
 async function activate(e) {
@@ -59,6 +91,17 @@ async function activate(e) {
     });
     if (r.ok) location.href = '/';
     else document.getElementById('err').textContent = (await r.json()).error;
+}
+
+async function buyTariff(tariff) {
+    const r = await fetch('/api/pay', { 
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tariff: tariff})
+    });
+    const d = await r.json();
+    if (d.ok) window.open(d.payment_url, '_blank');
+    else alert(d.error || "Ошибка ЮKassa. Проверьте настройки в .env");
 }
 
 loadCode();

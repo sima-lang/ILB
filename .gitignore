@@ -1,16 +1,11 @@
-# Секреты и пароли
 .env
 license.key
 trial.json
 pending_payment.json
-
-# База данных и бэкапы
 instance/
 backups/
 *.db
 *.sqlite3
-
-# Мусор и кэш
 __pycache__/
 *.pyc
 .venv/
