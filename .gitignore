@@ -10,3 +10,4 @@ __pycache__/
 *.pyc
 .venv/
 venv/users.json
+users.json
