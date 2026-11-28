@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}ILB — сегодня{% endblock %}
+{% block content %}
+<h1 class="page-title">Сегодня</h1>
+
+<div class="today-hero">
+  <div class="today-big">
+    <div class="today-label">заработал сегодня</div>
+    <div class="today-sum" id="t-revenue">—</div>
+    <div class="today-sub">прибыль: <b id="t-profit">—</b> · заказов: <b id="t-orders">—</b></div>
+  </div>
+  <button class="btn-primary btn-big" onclick="location.href='/sale'">＋ Продать</button>
+</div>
+
+<div class="today-grid">
+  <div class="card">
+    <h3>⚠️ Заканчивается</h3>
+    <div id="low-list"></div>
+  </div>
+  <div class="card">
+    <h3>🕐 Надо сделать</h3>
+    <div id="todo-list"></div>
+  </div>
+</div>
+
+<style>
+.today-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;
+  background:var(--card);border:1px solid var(--border);border-radius:14px;
+  padding:24px;margin-bottom:20px;flex-wrap:wrap}
+.today-big{flex:1;min-width:200px}
+.today-label{font-size:.8em;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.today-sum{font-size:2.6em;font-weight:800;font-family:'SF Mono',monospace;line-height:1.1;margin:6px 0}
+.today-sub{color:var(--muted);font-size:.9em}
+.today-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.today-item{display:flex;justify-content:space-between;padding:10px 0;
+  border-bottom:1px solid var(--border);font-size:.95em}
+.today-item:last-child{border-bottom:none}
+.today-item .muted{color:var(--muted);font-size:.85em}
+@media(max-width:700px){.today-grid{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+{% block scripts %}
+<script>
+async function load(){
+  const d=await (await fetch('/api/today')).json();
+  document.getElementById('t-revenue').textContent=fmt(d.revenue);
+  document.getElementById('t-profit').textContent=fmt(d.profit);
+  document.getElementById('t-orders').textContent=d.orders_today;
+
+  document.getElementById('low-list').innerHTML=d.low_stock.length
+    ? d.low_stock.map(p=>`<div class="today-item">
+        <span>${p.name}</span>
+        <b style="color:var(--red)">${p.stock} шт</b>
+      </div>`).join('')
+    : '<div class="empty" style="padding:20px">всё в наличии 👍</div>';
+
+  document.getElementById('todo-list').innerHTML=d.new_orders.length
+    ? d.new_orders.map(o=>`<div class="today-item">
+        <span>#${o.id} ${o.client}</span>
+        <b>${fmt(o.total)}</b>
+      </div>`).join('')
+    : '<div class="empty" style="padding:20px">новых заказов нет</div>';
+}
+load();
+</script>
+{% endblock %}

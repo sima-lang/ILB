@@ -1,0 +1,9 @@
+{
+  "users": [
+    {
+      "username": "director",
+      "password_hash": "scrypt:32768:8:1$...",
+      "role": "director"
+    }
+  ]
+}

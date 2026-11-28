@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ILB — Активация</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#0a0a0f;color:#e8e8f0;min-height:100vh;display:flex;align-items:center;justify-content:center;background-image:radial-gradient(circle at 50% 0%,#1e1b4b 0%,#0a0a0f 60%)}
+.card{background:#1a1a25;border:1px solid #2a2a3a;border-radius:16px;padding:36px;width:100%;max-width:450px;margin:20px;text-align:center}
+h1{font-size:1.8em;margin-bottom:10px;background:linear-gradient(135deg,#6366f1,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+p{color:#8888a0;font-size:.9em;margin-bottom:20px}
+.machine-code{background:#0a0a0f;padding:12px;border-radius:8px;border:1px dashed #6366f1;font-family:monospace;font-size:1.1em;color:#a855f7;margin-bottom:20px;cursor:pointer;user-select:all}
+label{display:block;text-align:left;font-size:.8em;color:#8888a0;margin-bottom:6px;text-transform:uppercase}
+input{width:100%;padding:12px;background:#0a0a0f;border:1px solid #2a2a3a;border-radius:8px;color:#e8e8f0;font-size:1.1em;text-align:center;letter-spacing:2px;font-family:monospace;margin-bottom:16px}
+input:focus{outline:none;border-color:#6366f1}
+button{width:100%;padding:13px;border:none;border-radius:8px;background:#6366f1;color:#fff;font-weight:700;font-size:1em;cursor:pointer}
+button:hover{background:#4f46e5}
+.err{color:#ef4444;font-size:.85em;margin-top:10px;min-height:1.2em}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📒 ILB</h1>
+  <p>Для запуска программы введите лицензионный ключ.</p>
+  
+  <div style="margin-bottom:16px;text-align:left">
+    <label>Код вашего компьютера:</label>
+    <div class="machine-code" id="m-code" onclick="copyCode()" title="Нажмите чтобы скопировать">Загрузка...</div>
+  </div>
+
+  <form onsubmit="activate(event)">
+    <label>Лицензионный ключ:</label>
+    <input type="text" id="key" placeholder="XXXX-XXXX-XXXX-XXXX" required>
+    <button>Активировать</button>
+    <div class="err" id="err"></div>
+  </form>
+</div>
+<script>
+async function loadCode() {
+    const r = await fetch('/api/get_machine_code');
+    const d = await r.json();
+    document.getElementById('m-code').textContent = d.code;
+}
+
+function copyCode() {
+    const code = document.getElementById('m-code').textContent;
+    navigator.clipboard.writeText(code);
+    alert('Код скопирован! Отправьте его продавцу.');
+}
+
+async function activate(e) {
+    e.preventDefault();
+    const key = document.getElementById('key').value;
+    const r = await fetch('/api/activate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({key})
+    });
+    if (r.ok) location.href = '/';
+    else document.getElementById('err').textContent = (await r.json()).error;
+}
+
+loadCode();
+</script>
+</body>
+</html>

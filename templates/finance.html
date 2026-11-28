@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}ILB — финансы{% endblock %}
+{% block content %}
+<h1 class="page-title">Финансы</h1>
+
+<div class="stats" id="accounts"></div>
+
+<div class="card">
+  <div class="toolbar" style="margin-bottom:12px">
+    <button class="btn-primary" onclick="openTxModal()">+ Операция</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn-secondary" onclick="location.href='/api/finance/export'">CSV для бухгалтера</button>
+      <button class="btn-secondary" onclick="location.href='/api/backup'">JSON бэкап</button>
+      <label class="btn-secondary" style="cursor:pointer;display:inline-flex;align-items:center;margin:0">
+        Восстановить из JSON
+        <input type="file" accept=".json,application/json" hidden onchange="restoreFromFile(this)">
+      </label>
+    </div>
+  </div>
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="поиск по описанию..." oninput="renderTx()">
+    <select id="f-account" onchange="renderTx()" style="padding:11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text)">
+      <option value="all">все счета</option>
+      <option value="cash">касса</option>
+      <option value="bank">расчётный счёт</option>
+      <option value="terminal">терминал</option>
+    </select>
+    <select id="f-type" onchange="renderTx()" style="padding:11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text)">
+      <option value="all">все операции</option>
+      <option value="in">приход</option>
+      <option value="out">расход</option>
+    </select>
+  </div>
+  <table>
+    <thead><tr><th>Дата</th><th>Счёт</th><th>Тип</th><th>Сумма</th><th>Категория</th><th>Комментарий</th><th></th></tr></thead>
+    <tbody id="tx-body"></tbody>
+  </table>
+</div>
+
+<div class="modal-bg" id="tx-modal">
+  <div class="modal">
+    <h3>Новая операция</h3>
+    <div class="form-group">
+      <label>счёт</label>
+      <select id="t-account"><option value="">— выбери —</option></select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>тип</label>
+        <select id="t-type"><option value="in">приход</option><option value="out">расход</option></select>
+      </div>
+      <div class="form-group"><label>сумма</label><input type="number" id="t-amount" step="0.01" placeholder="0.00"></div>
+    </div>
+    <div class="form-group">
+      <label>категория</label>
+      <select id="t-category">
+        <option>выручка</option><option>закупка товара</option><option>аренда</option>
+        <option>зарплата</option><option>налоги</option><option>коммуналка</option>
+        <option>реклама</option><option>прочее</option>
+      </select>
+    </div>
+    <div class="form-group"><label>комментарий</label><input id="t-note" placeholder="необязательно"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeTxModal()">Отмена</button>
+      <button class="btn-primary" onclick="saveTx()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.acc-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden}
+.acc-card::before{content:'';position:absolute;top:0;left:0;width:4px;height:100%}
+.acc-card.cash::before{background:var(--green)}
+.acc-card.bank::before{background:var(--accent)}
+.acc-card.terminal::before{background:var(--yellow)}
+.acc-title{font-size:.85em;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.acc-balance{font-size:1.8em;font-weight:700;margin-bottom:12px;font-family:'SF Mono',monospace}
+.acc-row{display:flex;justify-content:space-between;font-size:.85em;color:var(--muted);margin-top:4px}
+.type-in{color:var(--green)}.type-out{color:var(--red)}
+</style>
+{% endblock %}
+{% block scripts %}
+<script>
+let accounts=[],txs=[];
+async function load(){
+  [accounts,txs]=await Promise.all([
+    (await fetch('/api/finance/summary')).json(),
+    (await fetch('/api/finance/tx')).json()
+  ]);
+  renderAccounts();fillSelect();renderTx();
+}
+function renderAccounts(){
+  document.getElementById('accounts').innerHTML=accounts.map(a=>`
+    <div class="acc-card ${a.name}">
+      <div class="acc-title">${a.title}</div>
+      <div class="acc-balance">${fmt(a.balance)}</div>
+      <div class="acc-row"><span>приход</span><b class="type-in">+${fmt(a.ins)}</b></div>
+      <div class="acc-row"><span>расход</span><b class="type-out">-${fmt(a.outs)}</b></div>
+    </div>`).join('');
+}
+function fillSelect(){
+  document.getElementById('t-account').innerHTML='<option value="">— выбери —</option>'+
+    accounts.map(a=>`<option value="${a.id}">${a.title}</option>`).join('');
+}
+function renderTx(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const fa=document.getElementById('f-account').value;
+  const ft=document.getElementById('f-type').value;
+  const f=txs.filter(t=>{
+    if(fa!=='all'&&t.account_name!==fa)return false;
+    if(ft!=='all'&&t.type!==ft)return false;
+    if(q&&!(t.note.toLowerCase().includes(q)||t.category.toLowerCase().includes(q)))return false;
+    return true;
+  });
+  document.getElementById('tx-body').innerHTML=f.length?f.map(t=>`<tr>
+    <td style="color:var(--muted)">${t.date}</td>
+    <td><b>${t.account}</b></td>
+    <td class="${t.type==='in'?'type-in':'type-out'}">${t.type==='in'?'приход':'расход'}</td>
+    <td><b class="${t.type==='in'?'type-in':'type-out'}">${t.type==='in'?'+':'-'}${fmt(t.amount)}</b></td>
+    <td>${t.category||'—'}</td>
+    <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${(t.note||'').replace(/"/g,'&quot;')}">${t.note||'—'}</td>
+    <td style="text-align:right">${t.order_id?'<span style="color:var(--muted);font-size:.8em">авто</span>':`<button class="btn-danger btn-sm" onclick="delTx(${t.id})">✕</button>`}</td>
+  </tr>`).join(''):'<tr><td colspan="7"><div class="empty">операций пока нет</div></td></tr>';
+}
+function openTxModal(){
+  document.getElementById('t-amount').value='';
+  document.getElementById('t-note').value='';
+  document.getElementById('tx-modal').classList.add('active');
+}
+function closeTxModal(){document.getElementById('tx-modal').classList.remove('active')}
+async function saveTx(){
+  const body={
+    account_id:+document.getElementById('t-account').value,
+    type:document.getElementById('t-type').value,
+    amount:document.getElementById('t-amount').value,
+    category:document.getElementById('t-category').value,
+    note:document.getElementById('t-note').value.trim()};
+  if(!body.account_id){showToast('выбери счёт','error');return}
+  if(!body.amount||+body.amount<=0){showToast('введи сумму','error');return}
+  const r=await fetch('/api/finance/tx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.ok){closeTxModal();load();showToast('операция добавлена')}
+  else showToast((await r.json()).error,'error');
+}
+async function delTx(id){
+  if(!confirm('удалить операцию?'))return;
+  const r=await fetch('/api/finance/tx/'+id,{method:'DELETE'});
+  if(r.ok){load();showToast('удалено')}
+  else showToast((await r.json()).error,'error');
+}
+async function restoreFromFile(input){
+  const file=input.files[0];
+  if(!file)return;
+  if(!confirm('ВСЕ текущие данные будут заменены данными из файла. Точно?')){input.value='';return}
+  const fd=new FormData();
+  fd.append('file',file);
+  const r=await fetch('/api/restore',{method:'POST',body:fd});
+  if(r.ok){showToast('база восстановлена из JSON');load();}
+  else showToast((await r.json()).error,'error');
+  input.value='';
+}
+document.getElementById('tx-modal').addEventListener('click',e=>{if(e.target.id==='tx-modal')closeTxModal()});
+load();
+</script>
+{% endblock %}

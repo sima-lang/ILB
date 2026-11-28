@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}ILB — заказы{% endblock %}
+{% block content %}
+<h1 class="page-title">Заказы</h1>
+<div class="toolbar">
+  <input type="text" id="search" placeholder="поиск по клиенту..." oninput="render()">
+  <button class="btn-primary" onclick="openOrder()">+ Новый заказ</button>
+</div>
+<div class="card">
+  <table>
+    <thead><tr><th>ID</th><th>Дата</th><th>Клиент</th><th>Позиции</th><th>Оплата</th><th>Сумма</th><th>Прибыль</th><th>Статус</th><th></th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<div class="modal-bg" id="order-modal">
+  <div class="modal">
+    <h3>Новый заказ</h3>
+    <div class="form-group"><label>клиент</label><input id="o-client" placeholder="разовый клиент"></div>
+    <div class="form-group">
+      <label>оплата</label>
+      <select id="o-payment">
+        <option value="cash">наличные</option>
+        <option value="bank">перевод на счёт</option>
+        <option value="terminal">карта (терминал)</option>
+      </select>
+    </div>
+    <div class="form-group"><label>позиции</label></div>
+    <div id="lines"></div>
+    <button class="btn-secondary btn-sm" onclick="addLine()">+ ещё позиция</button>
+    <div class="order-total">итого: <b id="o-total">0 ₽</b></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeOrder()">Отмена</button>
+      <button class="btn-primary" onclick="saveOrder()">Создать</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let orders=[],products=[];
+async function load(){
+  [orders,products]=await Promise.all([
+    (await fetch('/api/orders')).json(),
+    (await fetch('/api/products')).json()
+  ]);
+  render();
+}
+function render(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const f=orders.filter(o=>o.client.toLowerCase().includes(q));
+  document.getElementById('tbody').innerHTML=f.length?f.map(o=>`<tr>
+    <td>#${o.id}</td><td style="color:var(--muted)">${o.date}</td><td><b>${o.client}</b></td>
+    <td style="color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${o.items.map(i=>i.name+' ×'+i.qty).join(', ')}</td>
+    <td style="color:var(--muted)">${payRu[o.payment]||o.payment}</td>
+    <td>${fmt(o.total)}</td><td style="color:var(--green)">${fmt(o.profit)}</td>
+    <td><span class="badge ${o.status}">${statusRu[o.status]}</span></td>
+    <td style="text-align:right">${o.status==='new'?`
+      <button class="btn-secondary btn-sm" onclick="setStatus(${o.id},'done')" title="выполнен">✅</button>
+      <button class="btn-danger btn-sm" onclick="setStatus(${o.id},'cancelled')" title="отменить">✕</button>`:''}</td>
+  </tr>`).join(''):'<tr><td colspan="9"><div class="empty">заказов пока нет</div></td></tr>';
+}
+function openOrder(){
+  document.getElementById('lines').innerHTML='';
+  document.getElementById('o-client').value='';
+  addLine();
+  document.getElementById('order-modal').classList.add('active');
+}
+function closeOrder(){document.getElementById('order-modal').classList.remove('active')}
+function addLine(){
+  if(!products.length){showToast('сначала добавь товары','error');return}
+  const div=document.createElement('div');div.className='order-line';
+  div.innerHTML=`<select onchange="recalc()">${products.map(p=>`<option value="${p.id}" data-price="${p.price}">${p.name} (ост: ${p.stock})</option>`).join('')}</select>
+  <input type="number" value="1" min="1" oninput="recalc()">
+  <button class="btn-danger btn-sm" onclick="this.parentElement.remove();recalc()">✕</button>`;
+  document.getElementById('lines').appendChild(div);
+  recalc();
+}
+function recalc(){
+  let total=0;
+  document.querySelectorAll('#lines .order-line').forEach(l=>{
+    const sel=l.querySelector('select'),qty=+l.querySelector('input').value;
+    if(sel.selectedOptions[0]) total+=+sel.selectedOptions[0].dataset.price*qty;
+  });
+  document.getElementById('o-total').textContent=fmt(total);
+}
+async function saveOrder(){
+  const items=[...document.querySelectorAll('#lines .order-line')].map(l=>({
+    product_id:+l.querySelector('select').value,
+    qty:+l.querySelector('input').value
+  }));
+  const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      client_name:document.getElementById('o-client').value,
+      payment:document.getElementById('o-payment').value,
+      items})});
+  const d=await r.json();
+  if(r.ok){closeOrder();load();showToast('заказ на '+fmt(d.total))}
+  else showToast(d.error,'error');
+}
+async function setStatus(id,status){
+  const r=await fetch(`/api/orders/${id}/status`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
+  if(r.ok){load();showToast('статус обновлён')}
+  else showToast((await r.json()).error,'error');
+}
+document.getElementById('order-modal').addEventListener('click',e=>{if(e.target.id==='order-modal')closeOrder()});
+load();
+</script>
+{% endblock %}

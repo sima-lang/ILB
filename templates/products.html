@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}ILB — товары{% endblock %}
+{% block content %}
+<h1 class="page-title">Товары</h1>
+
+<div class="stats">
+  <div class="stat">
+    <div class="stat-label">всего товаров</div>
+    <div class="stat-value" id="st-total">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">на складе, шт</div>
+    <div class="stat-value" id="st-stock">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">заканчивается</div>
+    <div class="stat-value red" id="st-low">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">склад по закупке</div>
+    <div class="stat-value" id="st-value">—</div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <input type="text" id="search" placeholder="поиск по названию, категории, штрихкоду..." oninput="render()">
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn-secondary" onclick="openPurchase()">📦 Пришёл товар</button>
+    <button class="btn-primary" onclick="openModal()">+ Добавить товар</button>
+  </div>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>Название</th><th>Категория</th><th>Цена</th><th>Закупка</th><th>Остаток</th><th></th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<!-- ===== добавление / правка ===== -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3 id="m-title">Новый товар</h3>
+    <div class="form-group"><label>название</label><input id="m-name"></div>
+    <div class="form-group"><label>категория</label><input id="m-category"></div>
+    <div class="form-group"><label>штрихкод</label><input id="m-barcode" placeholder="скан или вручную"></div>
+    <div class="form-row">
+      <div class="form-group"><label>цена продажи</label><input type="number" id="m-price" step="0.01"></div>
+      <div class="form-group"><label>закупка</label><input type="number" id="m-cost" step="0.01"></div>
+    </div>
+    <div class="form-group"><label>остаток</label><input type="number" id="m-stock"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Отмена</button>
+      <button class="btn-primary" onclick="save()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== приход товара ===== -->
+<div class="modal-bg" id="purchase-modal">
+  <div class="modal">
+    <h3>Пришёл товар</h3>
+    <div class="form-group">
+      <label>товар</label>
+      <select id="pur-product"></select>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>кол-во, шт</label><input type="number" id="pur-qty" value="1" min="1"></div>
+      <div class="form-group"><label>закупка за шт</label><input type="number" id="pur-cost" step="0.01"></div>
+    </div>
+    <div class="form-group">
+      <label>из какого счёта</label>
+      <select id="pur-account">
+        <option value="cash">касса</option>
+        <option value="bank">расчётный счёт</option>
+      </select>
+    </div>
+    <div class="purchase-total">итого к оплате: <b id="pur-total">0 ₽</b></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closePurchase()">Отмена</button>
+      <button class="btn-primary" onclick="savePurchase()">Принять</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.purchase-total{text-align:right;font-size:1.05em;margin-top:6px;color:var(--muted)}
+.purchase-total b{color:var(--text)}
+</style>
+{% endblock %}
+{% block scripts %}
+<script>
+let data=[],editId=null;
+
+async function load(){
+  data=await (await fetch('/api/products')).json();
+  render();
+  renderStats();
+}
+
+function renderStats(){
+  const total=data.length;
+  const stock=data.reduce((s,p)=>s+p.stock,0);
+  const low=data.filter(p=>p.stock<=5).length;
+  const value=data.reduce((s,p)=>s+p.stock*p.cost,0);
+  document.getElementById('st-total').textContent=total;
+  document.getElementById('st-stock').textContent=stock;
+  document.getElementById('st-low').textContent=low;
+  document.getElementById('st-value').textContent=fmt(value);
+}
+
+function render(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const f=data.filter(p=>
+    p.name.toLowerCase().includes(q)||
+    (p.category||'').toLowerCase().includes(q)||
+    (p.barcode||'').includes(q));
+  document.getElementById('tbody').innerHTML=f.length?f.map(p=>`<tr>
+    <td><b>${p.name}</b>${p.barcode?`<div style="font-size:.75em;color:var(--muted)">🔖 ${p.barcode}</div>`:''}</td>
+    <td style="color:var(--muted)">${p.category||'—'}</td>
+    <td>${fmt(p.price)}</td><td style="color:var(--muted)">${fmt(p.cost)}</td>
+    <td>${p.stock<=5?`<span class="badge cancelled">${p.stock}</span>`:p.stock}</td>
+    <td style="text-align:right">
+      <button class="btn-secondary btn-sm" onclick="openModal(${p.id})">✏️</button>
+      <button class="btn-danger btn-sm" onclick="del(${p.id})">✕</button>
+    </td></tr>`).join(''):'<tr><td colspan="6"><div class="empty">ничего не нашлось</div></td></tr>';
+}
+
+// ===== добавление / правка =====
+function openModal(id){
+  editId=id||null;
+  const p=id?data.find(x=>x.id===id):null;
+  document.getElementById('m-title').textContent=p?'Правка товара':'Новый товар';
+  document.getElementById('m-name').value=p?p.name:'';
+  document.getElementById('m-category').value=p?p.category:'';
+  document.getElementById('m-barcode').value=p?p.barcode||'':'';
+  document.getElementById('m-price').value=p?p.price:'';
+  document.getElementById('m-cost').value=p?p.cost:'';
+  document.getElementById('m-stock').value=p?p.stock:'';
+  document.getElementById('modal').classList.add('active');
+}
+function closeModal(){document.getElementById('modal').classList.remove('active')}
+
+async function save(){
+  const body={
+    name:document.getElementById('m-name').value.trim(),
+    category:document.getElementById('m-category').value.trim(),
+    barcode:document.getElementById('m-barcode').value.trim(),
+    price:document.getElementById('m-price').value||0,
+    cost:document.getElementById('m-cost').value||0,
+    stock:document.getElementById('m-stock').value||0};
+  if(!body.name){showToast('укажи название','error');return}
+  const r=editId
+    ?await fetch('/api/products/'+editId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    :await fetch('/api/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.ok){closeModal();load();showToast('сохранено')}
+  else showToast((await r.json()).error,'error');
+}
+
+async function del(id){
+  if(!confirm('удалить товар?'))return;
+  await fetch('/api/products/'+id,{method:'DELETE'});
+  load();showToast('удалено');
+}
+
+// ===== приход товара =====
+function openPurchase(){
+  if(!data.length){showToast('сначала добавь товар','error');return}
+  const sel=document.getElementById('pur-product');
+  sel.innerHTML=data.map(p=>
+    `<option value="${p.id}" data-cost="${p.cost}" data-stock="${p.stock}">${p.name} (ост: ${p.stock})</option>`).join('');
+  document.getElementById('pur-qty').value='1';
+  document.getElementById('pur-cost').value=data[0].cost||'';
+  document.getElementById('pur-account').value='cash';
+  recalcPurchase();
+  document.getElementById('purchase-modal').classList.add('active');
+}
+function closePurchase(){document.getElementById('purchase-modal').classList.remove('active')}
+
+function recalcPurchase(){
+  const qty=+document.getElementById('pur-qty').value||0;
+  const cost=+document.getElementById('pur-cost').value||0;
+  document.getElementById('pur-total').textContent=fmt(qty*cost);
+}
+
+document.getElementById('pur-product').addEventListener('change',e=>{
+  const opt=e.target.selectedOptions[0];
+  if(opt&&opt.dataset.cost) document.getElementById('pur-cost').value=opt.dataset.cost;
+  recalcPurchase();
+});
+document.getElementById('pur-qty').addEventListener('input',recalcPurchase);
+document.getElementById('pur-cost').addEventListener('input',recalcPurchase);
+
+async function savePurchase(){
+  const body={
+    product_id:+document.getElementById('pur-product').value,
+    qty:+document.getElementById('pur-qty').value,
+    cost:document.getElementById('pur-cost').value||0,
+    account:document.getElementById('pur-account').value};
+  if(!body.qty||body.qty<=0){showToast('кол-во должно быть больше нуля','error');return}
+  const r=await fetch('/api/purchase',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.ok){closePurchase();load();showToast('товар принят')}
+  else showToast((await r.json()).error,'error');
+}
+
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.getElementById('purchase-modal').addEventListener('click',e=>{if(e.target.id==='purchase-modal')closePurchase()});
+
+load();
+</script>
+{% endblock %}

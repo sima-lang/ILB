@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}ILB — Управление{% endblock %}
+{% block content %}
+<h1 class="page-title">Управление</h1>
+
+<div class="card">
+  <h3>Пользователи системы</h3>
+  <table>
+    <thead><tr><th>Логин</th><th>Роль</th><th></th></tr></thead>
+    <tbody id="users-table"></tbody>
+  </table>
+  <div style="margin-top:16px">
+    <button class="btn-primary" onclick="location.href='/register'">+ Добавить пользователя</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Данные (Бэкап)</h3>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn-secondary" onclick="location.href='/api/backup'">Скачать JSON бэкап</button>
+    <label class="btn-secondary" style="cursor:pointer;display:inline-flex;align-items:center;margin:0">
+      Восстановить из JSON
+      <input type="file" accept=".json" hidden onchange="restore(this)">
+    </label>
+  </div>
+  <p style="color:var(--muted);font-size:.85em;margin-top:10px">Восстановление заменит ВСЕ товары и заказы!</p>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+async function load() {
+  const users = await (await fetch('/api/users')).json();
+  document.getElementById('users-table').innerHTML = users.map(u => `
+    <tr>
+      <td><b>${u.username}</b></td>
+      <td><span class="badge ${u.role === 'director' ? 'done' : 'new'}">${u.role}</span></td>
+      <td style="text-align:right">
+        ${u.username !== 'director' ? `<button class="btn-danger btn-sm" onclick="delUser('${u.username}')">Удалить</button>` : ''}
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function delUser(username) {
+  if (!confirm('Удалить пользователя ' + username + '?')) return;
+  const r = await fetch('/api/users/' + username, { method: 'DELETE' });
+  if (r.ok) { showToast('Пользователь удален'); load(); }
+  else showToast((await r.json()).error, 'error');
+}
+
+async function restore(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (!confirm('ВСЕ текущие данные будут стерты и заменены данными из файла. Точно?')) { input.value = ''; return; }
+  const fd = new FormData();
+  fd.append('file', file);
+  const r = await fetch('/api/restore', { method: 'POST', body: fd });
+  if (r.ok) { showToast('База восстановлена'); }
+  else showToast((await r.json()).error, 'error');
+  input.value = '';
+}
+
+load();
+</script>
+{% endblock %}

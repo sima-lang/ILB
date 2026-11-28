@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}ILB{% endblock %}</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a0f;--bg2:#12121a;--card:#1a1a25;--hover:#22222f;--border:#2a2a3a;--text:#e8e8f0;--muted:#8888a0;--accent:#6366f1;--accent2:#a855f7;--green:#10b981;--green-bg:rgba(16,185,129,.12);--red:#ef4444;--red-bg:rgba(239,68,68,.12);--yellow:#eab308;--yellow-bg:rgba(234,179,8,.12)}
+body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.topbar{display:flex;align-items:center;gap:20px;padding:0 24px;height:60px;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50}
+.logo{font-size:1.25em;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-links{display:flex;gap:6px;flex:1}
+.nav-links a{color:var(--muted);text-decoration:none;padding:8px 14px;border-radius:8px;font-size:.92em;font-weight:600;transition:all .2s}
+.nav-links a:hover{background:var(--hover);color:var(--text)}
+.nav-links a.active{background:var(--accent);color:#fff}
+.container{max-width:1200px;margin:0 auto;padding:28px 20px}
+.page-title{font-size:1.6em;font-weight:700;margin-bottom:22px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+.stat-label{font-size:.8em;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.stat-value{font-size:1.7em;font-weight:700;font-family:'SF Mono',monospace}
+.stat-value.green{color:var(--green)}.stat-value.red{color:var(--red)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px}
+.card h3{margin-bottom:14px;font-size:1.05em}
+table{width:100%;border-collapse:collapse}
+th{color:var(--muted);padding:10px 12px;text-align:left;font-size:.78em;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+td{padding:12px;border-bottom:1px solid var(--border);font-size:.92em}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--hover)}
+button{padding:10px 16px;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:.9em;font-family:inherit;transition:all .2s}
+button:hover{transform:translateY(-1px)}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#4f46e5}
+.btn-secondary{background:var(--card);color:var(--text);border:1px solid var(--border)}.btn-secondary:hover{background:var(--hover)}
+.btn-danger{background:var(--red-bg);color:var(--red)}.btn-danger:hover{background:var(--red);color:#fff}
+.btn-sm{padding:6px 10px;font-size:.82em}
+.badge{display:inline-block;padding:4px 10px;border-radius:6px;font-size:.8em;font-weight:600}
+.badge.new{background:var(--yellow-bg);color:var(--yellow)}
+.badge.done{background:var(--green-bg);color:var(--green)}
+.badge.cancelled{background:var(--red-bg);color:var(--red)}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center}
+.modal-bg.active{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:26px;max-width:560px;width:92%;max-height:85vh;overflow-y:auto}
+.modal h3{margin-bottom:18px}
+.form-group{margin-bottom:14px;display:flex;flex-direction:column;gap:6px}
+.form-group label{font-size:.78em;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.form-group input,.form-group select{padding:11px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:inherit;font-size:.95em}
+.form-group input:focus,.form-group select:focus{outline:none;border-color:var(--accent)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px;flex-wrap:wrap}
+.toolbar input{flex:1;min-width:200px;padding:11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:inherit}
+.order-line{display:grid;grid-template-columns:1fr 80px 40px;gap:8px;margin-bottom:8px}
+.order-total{text-align:right;font-size:1.1em;margin-top:14px}
+.empty{text-align:center;padding:40px;color:var(--muted)}
+.toast{position:fixed;top:20px;right:20px;padding:14px 20px;border-radius:10px;color:#fff;font-weight:600;font-size:.9em;z-index:999;transform:translateX(120%);transition:transform .3s cubic-bezier(.68,-.55,.27,1.55)}
+.toast.show{transform:translateX(0)}
+.toast-success{background:var(--green)}.toast-error{background:var(--red)}
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body data-role="{{ current_role or '' }}">
+<nav class="topbar">
+  <div class="logo">📒 ILB</div>
+  <div class="nav-links">
+    <a href="/sale" class="{{ 'active' if page=='sale' }}">Продажа</a>
+    <a href="/" class="{{ 'active' if page=='dashboard' }}">Сегодня</a>
+    <a href="/products" class="{{ 'active' if page=='products' }}">Товары</a>
+    <a href="/orders" class="{{ 'active' if page=='orders' }}">Заказы</a>
+    {% if is_director %}
+    <a href="/finance" class="{{ 'active' if page=='finance' }}">Финансы</a>
+    <a href="/admin" class="{{ 'active' if page=='admin' }}">Управление</a>
+    {% endif %}
+  </div>
+  <span style="color:var(--muted);font-size:.85em;margin-right:8px">
+    {{ 'директор' if is_director else 'персонал' }}
+  </span>
+  <button class="btn-secondary btn-sm" onclick="location.href='/logout'">Выход</button>
+</nav>
+<main class="container">{% block content %}{% endblock %}</main>
+<script>
+function showToast(msg,type='success'){const t=document.createElement('div');t.className=`toast toast-${type}`;t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.classList.add('show'),10);setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300)},3500)}
+const fmt=n=>(+n||0).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';
+const statusRu={new:'Новый',done:'Выполнен',cancelled:'Отменён'};
+const payRu={cash:'наличные',bank:'счёт',terminal:'карта'};
+const IS_DIRECTOR=document.body.dataset.role==='director';
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
