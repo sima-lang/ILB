@@ -14,3 +14,7 @@ users.json
 cert.pem
 key.pem
 *.pem
+# PyInstaller
+build/
+dist/
+*.spec

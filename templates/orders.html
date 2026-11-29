@@ -8,7 +8,7 @@
 </div>
 <div class="card">
   <table>
-    <thead><tr><th>ID</th><th>Дата</th><th>Клиент</th><th>Позиции</th><th>Оплата</th><th>Сумма</th><th>Прибыль</th><th>Статус</th><th></th></tr></thead>
+    <thead><tr><th>ID</th><th>Дата</th><th>Клиент</th><th>Позиции</th><th>Оплата</th><th>Сумма</th><th>Прибыль</th><th>Кто</th><th>Статус</th><th></th></tr></thead>
     <tbody id="tbody"></tbody>
   </table>
 </div>
@@ -54,11 +54,12 @@ function render(){
     <td style="color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${o.items.map(i=>i.name+' ×'+i.qty).join(', ')}</td>
     <td style="color:var(--muted)">${payRu[o.payment]||o.payment}</td>
     <td>${fmt(o.total)}</td><td style="color:var(--green)">${fmt(o.profit)}</td>
+    <td style="color:var(--muted)">${o.created_by || '—'}</td>
     <td><span class="badge ${o.status}">${statusRu[o.status]}</span></td>
     <td style="text-align:right">${o.status==='new'?`
       <button class="btn-secondary btn-sm" onclick="setStatus(${o.id},'done')" title="выполнен">✅</button>
       <button class="btn-danger btn-sm" onclick="setStatus(${o.id},'cancelled')" title="отменить">✕</button>`:''}</td>
-  </tr>`).join(''):'<tr><td colspan="9"><div class="empty">заказов пока нет</div></td></tr>';
+  </tr>`).join(''):'<tr><td colspan="10"><div class="empty">заказов пока нет</div></td></tr>';
 }
 function openOrder(){
   document.getElementById('lines').innerHTML='';

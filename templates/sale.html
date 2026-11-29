@@ -95,6 +95,13 @@
 .seg-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
 .sheet-total{text-align:right;font-size:1.15em;margin:14px 0}
 .btn-big{width:100%;padding:16px;font-size:1.1em}
+
+@media (max-width: 600px) {
+    .sale-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+    .p-btn { min-height: 80px; padding: 10px; }
+    .p-btn .p-name { font-size: .85em; }
+    .p-btn .p-price { font-size: .9em; }
+}
 </style>
 {% endblock %}
 {% block scripts %}
@@ -193,8 +200,10 @@ async function checkout(){
     closeSheet();updateBar();load();
     document.getElementById('s-client').value='';
     showToast('продано на '+fmt(d.total));
+    
+    // Открываем чек для печати
+    window.open('/receipt/' + d.id, '_blank', 'width=400,height=600');
   } else {
-    console.error('Ошибка сервера:', d.error);
     showToast(d.error || 'ошибка сервера','error');
   }
 }
@@ -226,10 +235,9 @@ function stopCam(){
 
 async function handleCode(code){
   if(!code||scanLock)return;
-  scanLock=true;setTimeout(()=>scanLock=false,1200); // дебаунс двойных срабатываний
+  scanLock=true;setTimeout(()=>scanLock=false,1200);
   document.getElementById('manual-code').value='';
 
-  // есть в базе — сразу в корзину
   const r=await fetch('/api/products/barcode/'+encodeURIComponent(code));
   if(r.ok){
     const d=await r.json();
@@ -238,7 +246,6 @@ async function handleCode(code){
     return;
   }
 
-  // нет в базе — тянем имя из openfoodfacts
   const l=await fetch('/api/lookup/'+encodeURIComponent(code));
   const ld=await l.json();
   pendingCode=code;

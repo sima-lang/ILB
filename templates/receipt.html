@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Чек #{{ order.id }}</title>
+    <style>
+        body { font-family: 'Courier New', Courier, monospace; width: 280px; margin: 0 auto; padding: 10px; font-size: 12px; color: #000; }
+        .header { text-align: center; margin-bottom: 10px; }
+        .header h2 { margin: 0; font-size: 16px; }
+        .header p { margin: 2px 0; font-size: 10px; }
+        .divider { border-top: 1px dashed #000; margin: 10px 0; }
+        .line { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .total { font-weight: bold; font-size: 14px; margin-top: 10px; }
+        .footer { text-align: center; margin-top: 15px; font-size: 10px; }
+        @media print {
+            @page { margin: 0; }
+            body { width: 100%; }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+    <div class="header">
+        <h2>ILB</h2>
+        <p>Учет для малого бизнеса</p>
+        <p>Заказ #{{ order.id }}</p>
+        <p>{{ order.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+    </div>
+    <div class="divider"></div>
+    
+    {% for item in order.items %}
+    <div class="line">
+        <span>{{ item.product_name }}</span>
+    </div>
+    <div class="line">
+        <span>{{ item.qty }} x {{ item.price }} ₽</span>
+        <span>{{ item.qty * item.price }} ₽</span>
+    </div>
+    {% endfor %}
+    
+    <div class="divider"></div>
+    <div class="line total">
+        <span>ИТОГО:</span>
+        <span>{{ order.total }} ₽</span>
+    </div>
+    <div class="line">
+        <span>Оплата:</span>
+        <span>{{ payRu[order.payment] if payRu else order.payment }}</span>
+    </div>
+    <div class="divider"></div>
+    <div class="footer">
+        <p>Спасибо за покупку!</p>
+        <p>Клиент: {{ order.client_name }}</p>
+    </div>
+</body>
+</html>

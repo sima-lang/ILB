@@ -57,6 +57,21 @@ button:hover{transform:translateY(-1px)}
 .toast.show{transform:translateX(0)}
 .toast-success{background:var(--green)}.toast-error{background:var(--red)}
 @media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* Мобильная версия */
+@media (max-width: 600px) {
+    .topbar { flex-wrap: wrap; height: auto; padding: 10px; gap: 10px; }
+    .nav-links { overflow-x: auto; padding-bottom: 5px; width: 100%; }
+    .nav-links a { padding: 6px 10px; font-size: 0.85em; white-space: nowrap; }
+    .container { padding: 15px 10px; }
+    .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-value { font-size: 1.4em; }
+    .toolbar { flex-direction: column; align-items: stretch; }
+    .toolbar input { min-width: 100%; }
+    table { display: block; overflow-x: auto; white-space: nowrap; }
+    .modal { padding: 15px; width: 95%; }
+    .sheet { padding: 15px; }
+}
 </style>
 </head>
 <body data-role="{{ current_role or '' }}">

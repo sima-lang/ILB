@@ -15,6 +15,7 @@ import json
 import shutil
 import requests
 import webbrowser
+import sys
 
 # Импортируем функции лицензирования
 from license import check_key, get_machine_id, generate_key
@@ -22,8 +23,12 @@ from license import check_key, get_machine_id, generate_key
 # Загружаем переменные окружения из .env
 load_dotenv()
 
-app = Flask(__name__)
-# Секретный ключ для сессий берем из .env
+
+if getattr(sys, 'frozen', False):
+    template_folder = os.path.join(sys._MEIPASS, 'templates')
+    app = Flask(__name__, template_folder=template_folder)
+else:
+    app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-secret")
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///ilb.db"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
@@ -70,6 +75,7 @@ class Order(db.Model):
     payment = db.Column(db.String(20), default="cash")
     total = db.Column(db.Float, default=0)
     profit = db.Column(db.Float, default=0)
+    created_by = db.Column(db.String(50), default="")
     items = db.relationship("OrderItem", backref="order", cascade="all, delete-orphan")
 
 class OrderItem(db.Model):
@@ -102,7 +108,6 @@ class CashTx(db.Model):
 # ================= лицензия и триал =================
 
 LICENSE_FILE = Path("license.key")
-TRIAL_FILE = Path("trial.json")
 
 def get_moscow_time():
     try:
@@ -112,21 +117,28 @@ def get_moscow_time():
         return datetime.now()
 
 def check_trial():
-    if not TRIAL_FILE.exists():
-        with open(TRIAL_FILE, "w") as f:
+    # Скрываем файл триала в системной папке
+    user_home = Path.home()
+    trial_path = user_home / ".ilb_config.json"
+    
+    if not trial_path.exists():
+        with open(trial_path, "w") as f:
             json.dump({"start_date": get_moscow_time().isoformat()}, f)
         return True
     
-    with open(TRIAL_FILE, "r") as f:
-        data = json.load(f)
-    
+    try:
+        with open(trial_path, "r") as f:
+            data = json.load(f)
+    except Exception:
+        return False
+        
     start_date = datetime.fromisoformat(data["start_date"])
     now = get_moscow_time()
     return (now - start_date).days < 3
 
 def save_license(key):
     key = key.strip().upper()
-    days = 30 # По умолчанию месяц
+    days = 30
     if "3MONTH" in key: days = 90
     elif "6MONTH" in key: days = 180
     elif "YEAR" in key: days = 365
@@ -385,6 +397,12 @@ def finance_page(): return render_template("finance.html", page="finance")
 @director_required
 def admin_page(): return render_template("admin.html", page="admin")
 
+@app.route("/receipt/<int:order_id>")
+@login_required
+def receipt_page(order_id):
+    order = Order.query.get_or_404(order_id)
+    return render_template("receipt.html", order=order)
+
 
 # ================= API Товаров и Закупки =================
 
@@ -507,7 +525,7 @@ def api_orders():
     out = []
     for o in rows:
         d = {"id": o.id, "client": o.client_name, "status": o.status, "payment": o.payment,
-             "total": o.total, "date": o.created_at.strftime("%d.%m.%Y %H:%M"),
+             "total": o.total, "date": o.created_at.strftime("%d.%m.%Y %H:%M"), "created_by": o.created_by,
              "items": [{"name": i.product_name, "qty": i.qty, "price": i.price} for i in o.items]}
         if is_dir: d["profit"] = o.profit
         out.append(d)
@@ -531,7 +549,7 @@ def api_order_add():
                 return jsonify({"error": f"Не хватает остатка: {p.name if p else '?'}"}), 400
 
         total = profit = 0.0
-        order = Order(client_name=client, payment=pay)
+        order = Order(client_name=client, payment=pay, created_by=session.get("user_id", "unknown"))
         for ln in lines:
             p = Product.query.get(ln["product_id"])
             qty = int(ln["qty"])
@@ -672,7 +690,7 @@ def api_backup():
     data = {"version": 1, "created": datetime.now().isoformat(),
         "products": [{"id": p.id, "name": p.name, "category": p.category, "barcode": p.barcode, "price": p.price, "cost": p.cost, "stock": p.stock} for p in Product.query.all()],
         "accounts": [{"id": a.id, "name": a.name, "title": a.title, "opening": a.opening} for a in Account.query.all()],
-        "orders": [{"id": o.id, "client_name": o.client_name, "created_at": o.created_at.isoformat(), "status": o.status, "payment": o.payment, "total": o.total, "profit": o.profit,
+        "orders": [{"id": o.id, "client_name": o.client_name, "created_at": o.created_at.isoformat(), "status": o.status, "payment": o.payment, "total": o.total, "profit": o.profit, "created_by": o.created_by,
             "items": [{"id": i.id, "order_id": i.order_id, "product_id": i.product_id, "product_name": i.product_name, "qty": i.qty, "price": i.price, "cost": i.cost} for i in o.items]} for o in Order.query.all()],
         "cash_tx": [{"id": t.id, "account_id": t.account_id, "type": t.type, "amount": t.amount, "category": t.category, "note": t.note, "order_id": t.order_id, "created_at": t.created_at.isoformat()} for t in CashTx.query.all()]}
     buf = BytesIO(json.dumps(data, ensure_ascii=False, indent=2).encode())
@@ -697,7 +715,7 @@ def api_restore():
         db.session.flush()
         for a in data.get("accounts", []): db.session.add(Account(id=a["id"], name=a["name"], title=a["title"], opening=a.get("opening", 0)))
         for p in data.get("products", []): db.session.add(Product(id=p["id"], name=p["name"], category=p.get("category", ""), barcode=p.get("barcode"), price=p.get("price", 0), cost=p.get("cost", 0), stock=p.get("stock", 0)))
-        for o in data.get("orders", []): db.session.add(Order(id=o["id"], client_name=o.get("client_name", ""), created_at=datetime.fromisoformat(o["created_at"]), status=o.get("status", "new"), payment=o.get("payment", "cash"), total=o.get("total", 0), profit=o.get("profit", 0)))
+        for o in data.get("orders", []): db.session.add(Order(id=o["id"], client_name=o.get("client_name", ""), created_at=datetime.fromisoformat(o["created_at"]), status=o.get("status", "new"), payment=o.get("payment", "cash"), total=o.get("total", 0), profit=o.get("profit", 0), created_by=o.get("created_by", "")))
         for o in data.get("orders", []):
             for i in o.get("items", []): db.session.add(OrderItem(id=i["id"], order_id=i["order_id"], product_id=i["product_id"], product_name=i.get("product_name", ""), qty=i["qty"], price=i.get("price", 0), cost=i.get("cost", 0)))
         for t in data.get("cash_tx", []): db.session.add(CashTx(id=t["id"], account_id=t["account_id"], type=t["type"], amount=t["amount"], category=t.get("category", ""), note=t.get("note", ""), order_id=t.get("order_id"), created_at=datetime.fromisoformat(t["created_at"])))
@@ -739,6 +757,9 @@ def init_db():
     if "profit" not in cols_order:
         db.session.execute(text('ALTER TABLE "order" ADD COLUMN profit FLOAT DEFAULT 0'))
         db.session.commit()
+    if "created_by" not in cols_order:
+        db.session.execute(text('ALTER TABLE "order" ADD COLUMN created_by VARCHAR(50) DEFAULT ""'))
+        db.session.commit()
     if Account.query.count() == 0:
         db.session.add_all([Account(name="cash", title="Касса", opening=0), Account(name="bank", title="Расчётный счёт", opening=0), Account(name="terminal", title="Терминал", opening=0)])
         db.session.commit()
@@ -762,10 +783,6 @@ def open_browser():
     webbrowser.open_new("http://127.0.0.1:5000")
 
 if __name__ == "__main__":
-    ssl_ctx = None
-    if os.path.exists("cert.pem") and os.path.exists("key.pem"):
-        ssl_ctx = ("cert.pem", "key.pem")
-        Timer(1.5, lambda: webbrowser.open_new("https://127.0.0.1:5000")).start()
-    else:
-        Timer(1.5, open_browser).start()
-    app.run(debug=False, host="127.0.0.1", port=5000, ssl_context=ssl_ctx)
+    # Принудительно отключаем HTTPS для стабильности
+    Timer(1.5, lambda: webbrowser.open_new("http://127.0.0.1:5000")).start()
+    app.run(debug=False, host="127.0.0.1", port=5000)
